@@ -37,6 +37,9 @@ function createTestApp(
     async updateForUser() {
       return null;
     },
+    async deleteForUser() {
+      return false;
+    },
   }
 ) {
   return createApp({
@@ -2321,6 +2324,9 @@ describe('workspace task listing API', () => {
       async updateForUser() {
         return null;
       },
+      async deleteForUser() {
+        return false;
+      },
     });
 
     return { app, listForMember, userRepository };
@@ -2498,6 +2504,9 @@ describe('workspace task creation API', () => {
       createForMember,
       async updateForUser() {
         return null;
+      },
+      async deleteForUser() {
+        return false;
       },
     });
 
@@ -2681,6 +2690,8 @@ describe('workspace task updates API', () => {
 
     const userRepository = new InMemoryUserRepository();
 
+    const deleteForUser = vi.fn<WorkspaceTaskRepository['deleteForUser']>();
+
     const app = createTestApp(undefined, userRepository, {
       async listForMember() {
         return null;
@@ -2689,9 +2700,10 @@ describe('workspace task updates API', () => {
         return null;
       },
       updateForUser,
+      deleteForUser,
     });
 
-    return { app, userRepository, updateForUser };
+    return { app, userRepository, updateForUser, deleteForUser };
   }
 
   it('uses the session identity and returns the updated task', async () => {
@@ -2821,4 +2833,38 @@ describe('workspace task updates API', () => {
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
     expect(fixture.updateForUser).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { deleted: true, status: 204 },
+    { deleted: false, status: 404 },
+  ])(
+    'returns $status for a workspace task delete',
+    async ({ deleted, status }) => {
+      const fixture = createFixture();
+      const agent = await authenticatedBrowserRequest(fixture.app);
+      const user = await fixture.userRepository.findByEmail(
+        'task-owner@example.com'
+      );
+
+      if (user === null) {
+        throw new Error('Expected the authenticated fixture user');
+      }
+
+      fixture.deleteForUser.mockResolvedValue(deleted);
+
+      const response = await agent.delete(path).expect(status);
+
+      expect(fixture.deleteForUser).toHaveBeenCalledWith(
+        user.id,
+        workspaceId,
+        taskId
+      );
+
+      if (deleted) {
+        expect(response.text).toBe('');
+      } else {
+        expect(response.body.error.code).toBe('TASK_UNAVAILABLE');
+      }
+    }
+  );
 });

@@ -8,6 +8,7 @@ export function createWorkspaceTaskRouter(controller: WorkspaceTaskController) {
   router.get('/:workspaceId/tasks', controller.list);
   router.post('/:workspaceId/tasks', controller.create);
   router.patch('/:workspaceId/tasks/:taskId', controller.update);
+  router.delete('/:workspaceId/tasks/:taskId', controller.remove);
 
   return router;
 }

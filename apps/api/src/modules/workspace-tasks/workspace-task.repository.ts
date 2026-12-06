@@ -53,4 +53,10 @@ export interface WorkspaceTaskRepository {
     taskId: string,
     input: UpdateWorkspaceTaskInput
   ): Promise<WorkspaceTask | null>;
+
+  deleteForUser(
+    userId: string,
+    workspaceId: string,
+    taskId: string
+  ): Promise<boolean>;
 }

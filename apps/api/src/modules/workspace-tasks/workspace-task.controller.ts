@@ -96,4 +96,19 @@ export class WorkspaceTaskController {
       data: task,
     });
   };
+
+  remove = async (request: Request, response: Response) => {
+    const user = request.user;
+
+    if (user === undefined) {
+      throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+    }
+
+    const { workspaceId, taskId } = workspaceTaskItemParamsSchema.parse(
+      request.params
+    );
+
+    await this.service.deleteTask(user.id, workspaceId, taskId);
+    response.status(204).send();
+  };
 }

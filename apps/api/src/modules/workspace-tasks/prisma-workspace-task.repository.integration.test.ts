@@ -623,4 +623,31 @@ describe('PrismaWorkspaceTaskRepository', () => {
       workspaceId,
     });
   });
+
+  it('lets a workspace owner delete a task another member cannot delete', async () => {
+    const workspaceId = await createWorkspace();
+    const task = await prisma.task.create({
+      data: {
+        workspaceId,
+        ownerId: userIds.admin,
+        title: 'Task to delete',
+      },
+    });
+
+    await expect(
+      repository.deleteForUser(userIds.member, workspaceId, task.id)
+    ).resolves.toBe(false);
+
+    await expect(
+      prisma.task.findUnique({ where: { id: task.id } })
+    ).resolves.toMatchObject({ id: task.id });
+
+    await expect(
+      repository.deleteForUser(userIds.owner, workspaceId, task.id)
+    ).resolves.toBe(true);
+
+    await expect(
+      prisma.task.findUnique({ where: { id: task.id } })
+    ).resolves.toBeNull();
+  });
 });

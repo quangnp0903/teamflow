@@ -34,6 +34,31 @@ function toWorkspaceTask(task: PrismaTask): WorkspaceTask {
   };
 }
 
+function writableTaskWhere(
+  userId: string,
+  workspaceId: string,
+  taskId: string
+): Prisma.TaskWhereInput {
+  return {
+    id: taskId,
+    workspaceId,
+    workspace: { members: { some: { userId } } },
+    OR: [
+      { ownerId: userId },
+      {
+        workspace: {
+          members: {
+            some: {
+              userId,
+              role: { in: [...WORKSPACE_MANAGER_ROLES] },
+            },
+          },
+        },
+      },
+    ],
+  };
+}
+
 export class PrismaWorkspaceTaskRepository implements WorkspaceTaskRepository {
   private readonly client: PrismaClient;
 
@@ -171,37 +196,22 @@ export class PrismaWorkspaceTaskRepository implements WorkspaceTaskRepository {
     }
 
     const [task] = await this.client.task.updateManyAndReturn({
-      where: {
-        id: taskId,
-        workspaceId,
-        workspace: {
-          members: {
-            some: {
-              userId,
-            },
-          },
-        },
-        OR: [
-          {
-            ownerId: userId,
-          },
-          {
-            workspace: {
-              members: {
-                some: {
-                  userId,
-                  role: {
-                    in: [...WORKSPACE_MANAGER_ROLES],
-                  },
-                },
-              },
-            },
-          },
-        ],
-      },
+      where: writableTaskWhere(userId, workspaceId, taskId),
       data,
     });
 
     return task === undefined ? null : toWorkspaceTask(task);
+  }
+
+  async deleteForUser(
+    userId: string,
+    workspaceId: string,
+    taskId: string
+  ): Promise<boolean> {
+    const { count } = await this.client.task.deleteMany({
+      where: writableTaskWhere(userId, workspaceId, taskId),
+    });
+
+    return count === 1;
   }
 }

@@ -76,4 +76,24 @@ export class WorkspaceTaskService {
 
     return task;
   }
+
+  async deleteTask(
+    userId: string,
+    workspaceId: string,
+    taskId: string
+  ): Promise<void> {
+    const deleted = await this.repository.deleteForUser(
+      userId,
+      workspaceId,
+      taskId
+    );
+
+    if (!deleted) {
+      throw new AppError(
+        404,
+        'TASK_UNAVAILABLE',
+        'Task not found or you do not have permission to delete it'
+      );
+    }
+  }
 }
